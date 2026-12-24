@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: weather-truck-routing
+    runtime: python
+    plan: free
+    buildCommand: ./build.sh
+    startCommand: cd backend && gunicorn config.wsgi --workers 1 --threads 8 --timeout 180
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
