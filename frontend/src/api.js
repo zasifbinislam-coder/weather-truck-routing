@@ -25,19 +25,23 @@ const pause = (ms, signal) =>
     });
   });
 
-/** Fetch forecasts from this browser, keeping under the free limit of 600 locations a minute. */
-async function fetchWeather(requests, signal) {
-  const forecasts = {};
-  let spent = 0;
-  for (const { url, keys } of requests) {
-    if (spent + keys.length > 550) {
-      await pause(61_000, signal);
-      spent = 0;
-    }
-    spent += keys.length;
+/** One weather request. The free tier allows 600 locations a minute, so wait out that limit when we hit it. */
+async function getForecast(url, signal) {
+  for (let attempt = 1; ; attempt += 1) {
     const response = await fetch(url, { signal });
     const data = await response.json();
-    if (!response.ok) throw new Error(`Weather service: ${data.reason || response.status}`);
+    if (response.ok) return data;
+    if (attempt > 2 || !/minutely/i.test(data.reason)) {
+      throw new Error(`Weather service: ${data.reason || response.status}`);
+    }
+    await pause(61_000, signal);
+  }
+}
+
+async function fetchWeather(requests, signal) {
+  const forecasts = {};
+  for (const { url, keys } of requests) {
+    const data = await getForecast(url, signal);
     const locations = Array.isArray(data) ? data : [data];
     keys.forEach((key, i) => (forecasts[key] = locations[i].hourly));
   }
