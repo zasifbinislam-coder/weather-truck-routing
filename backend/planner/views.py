@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .services import geocoding, planner
 from .services.errors import PlanError
+from .services.weather import WeatherNeeded
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,8 @@ def plan(request):
         return JsonResponse({"error": "Request body must be a JSON object."}, status=400)
     try:
         return JsonResponse(planner.build_plan(body))
+    except WeatherNeeded as exc:
+        return JsonResponse({"need_weather": exc.requests})
     except PlanError as exc:
         return JsonResponse({"error": str(exc)}, status=exc.status)
     except Exception:

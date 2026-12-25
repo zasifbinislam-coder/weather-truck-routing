@@ -1,8 +1,11 @@
 from datetime import datetime, timezone
+from unittest import mock
 
 from django.test import SimpleTestCase
 
-from planner.services.weather import Pacer, at, cell
+from planner.services import weather
+from planner.services.errors import PlanError
+from planner.services.weather import FIELDS, Pacer, at, cell
 
 
 class PacerTests(SimpleTestCase):
@@ -31,3 +34,17 @@ class ForecastLookupTests(SimpleTestCase):
         forecast = {cell(point): {"2026-01-01T10:00": values(10, 0.0), "2026-01-01T11:00": values(30, 0.4)}}
         conditions = at(forecast, point, datetime(2026, 1, 1, 10, 20, tzinfo=timezone.utc))
         self.assertEqual((conditions["wind_mph"], conditions["rain_iph"]), (10, 0.4))
+
+
+class BrowserRelayTests(SimpleTestCase):
+    START = datetime(2026, 1, 1, 10, tzinfo=timezone.utc)
+
+    def test_rate_limit_asks_the_browser_and_accepts_its_answer(self):
+        limited = PlanError("limit", 503)
+        with mock.patch.object(weather, "get_json", side_effect=limited), mock.patch.object(weather, "_blocked_until", 0):
+            with self.assertRaises(weather.WeatherNeeded) as caught:
+                weather.fetch([(41.0, -90.0)], self.START, self.START)
+            request = caught.exception.requests[0]
+            hourly = {"time": ["2026-01-01T10:00"], **{f: [1] for f in FIELDS}}
+            result = weather.fetch([(41.0, -90.0)], self.START, self.START, {request["keys"][0]: hourly})
+        self.assertEqual(result[cell((41.0, -90.0))]["2026-01-01T10:00"]["rain"], 1.0)

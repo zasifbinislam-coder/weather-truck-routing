@@ -65,4 +65,6 @@ from OSRM and each piece is routed for trucks. Over long distances the alternati
   take up to two minutes.
 - Trips are limited to 2,800 miles straight-line, departing within the next 12 days.
 - Arrival times assume continuous driving: no hours-of-service breaks or live traffic.
+- If the host's shared IP has used up Open-Meteo's daily allowance, the server replies with the forecast requests
+  it needs; the browser fetches them and posts them back. That data is used for that one response only.
 - Caching is in memory and resets when the server restarts.

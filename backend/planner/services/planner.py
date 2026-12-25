@@ -92,10 +92,26 @@ def build_plan(body: dict) -> dict:
     raw = routing.get_routes(origin, destination)
     sampled = [sample(r, params["interval"]) for r in raw]
 
+    supplied = body.get("weather")
+    if supplied is not None and not isinstance(supplied, dict):
+        raise PlanError("The weather data was not in the expected format.")
     longest = max(r["seconds"][-1] for r in raw)
-    checkpoint_forecast = weather.fetch(
+    heat_start = departure.replace(minute=0, second=0, microsecond=0)
+    heat_points = corridor_points(raw)
+    needed: list[dict] = []
+
+    def forecast_for(points, start, end):
+        try:
+            return weather.fetch(points, start, end, supplied)
+        except weather.WeatherNeeded as exc:
+            needed.extend(exc.requests)  # collect both sets so the browser fetches everything in one go
+
+    checkpoint_forecast = forecast_for(
         [(c["lat"], c["lon"]) for cps in sampled for c in cps], departure, departure + timedelta(seconds=longest)
     )
+    heat_forecast = forecast_for(heat_points, heat_start, heat_start + timedelta(hours=SLIDER_HOURS))
+    if needed:
+        raise weather.WeatherNeeded(needed)
 
     routes = []
     for number, (route, checkpoints) in enumerate(zip(raw, sampled)):
@@ -123,15 +139,12 @@ def build_plan(body: dict) -> dict:
         "routes": ranked,
         "recommended_id": ranked[0]["id"],
         "explanation": explain(ranked),
-        "heatmap": build_heatmap(raw, departure, load),
+        "heatmap": build_heatmap(raw, heat_points, heat_forecast, heat_start, load),
     }
 
 
-def build_heatmap(routes: list[dict], departure: datetime, load: float) -> dict:
+def build_heatmap(routes: list[dict], points: list, forecast: dict, start: datetime, load: float) -> dict:
     """Every slider hour for every corridor point, so the browser never has to refetch."""
-    start = departure.replace(minute=0, second=0, microsecond=0)
-    points = corridor_points(routes)
-    forecast = weather.fetch(points, start, start + timedelta(hours=SLIDER_HOURS))
     cells = []
     for point in points:
         frames = []

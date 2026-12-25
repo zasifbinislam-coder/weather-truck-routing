@@ -30,6 +30,9 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [FRONTEND_DIST] if FRONTEND_DIST.exists() else []
 
+# A browser relaying forecasts for a coast-to-coast trip posts a few megabytes.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
+
 USE_TZ = True
 TIME_ZONE = "UTC"
 
