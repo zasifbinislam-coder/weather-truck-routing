@@ -24,7 +24,7 @@ Tests: `cd backend && python manage.py test`
 
 ## How it works
 
-1. Geocoding: Photon (OpenStreetMap).
+1. Geocoding: Photon, falling back to Nominatim and Open-Meteo if it cannot be reached.
 2. Routing: Valhalla with truck costing.
 3. Sampling: a checkpoint every 10, 25 or 50 miles. Its arrival time comes from the router's per-manoeuvre
    durations, not from an average speed.
