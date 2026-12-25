@@ -16,7 +16,12 @@ def get_json(method: str, url: str, service: str, **kwargs):
         logger.warning("%s request failed: %r", service, exc)
         raise PlanError(f"Could not reach the {service} service. Try again.", 502) from exc
     if response.status_code == 429:
-        raise PlanError(f"The {service} service is rate limiting us. Wait a minute and try again.", 503)
+        try:
+            reason = str(response.json().get("reason", ""))[:200]
+        except (ValueError, AttributeError):
+            reason = ""
+        logger.warning("%s rate limit: %s", service, reason)
+        raise PlanError(f"The {service} service is rate limiting us. {reason or 'Wait a minute and try again.'}", 503)
     if not response.ok:
         raise PlanError(f"The {service} service returned an error ({response.status_code}).", 502)
     return response.json()
