@@ -39,9 +39,10 @@ def plan(request):
         return JsonResponse({"need_weather": exc.requests})
     except PlanError as exc:
         return JsonResponse({"error": str(exc)}, status=exc.status)
-    except Exception:
+    except Exception as exc:
         logger.exception("Planning failed")
-        return JsonResponse({"error": "Something went wrong while planning. Try again."}, status=500)
+        kind = type(exc).__name__  # enough to report a bug with, without exposing internals
+        return JsonResponse({"error": f"Something went wrong while planning ({kind}). Try again."}, status=500)
 
 
 @require_GET
