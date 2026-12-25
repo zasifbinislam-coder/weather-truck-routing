@@ -24,4 +24,8 @@ def get_json(method: str, url: str, service: str, **kwargs):
         raise PlanError(f"The {service} service is rate limiting us. {reason or 'Wait a minute and try again.'}", 503)
     if not response.ok:
         raise PlanError(f"The {service} service returned an error ({response.status_code}).", 502)
-    return response.json()
+    try:
+        return response.json()
+    except ValueError as exc:
+        logger.warning("%s sent a non-JSON reply from %s: %r", service, url, response.text[:200])
+        raise PlanError(f"The {service} service sent an unreadable reply ({url.split('/')[2]}). Try again.", 502) from exc
